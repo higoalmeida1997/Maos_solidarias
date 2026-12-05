@@ -133,3 +133,20 @@ def test_entrega_com_quantidade_invalida_mostra_erro_em_texto(cliente_voluntario
 def test_pagina_inexistente_nao_mostra_detalhes_tecnicos(cliente_voluntario):
     html = cliente_voluntario.get("/rota-que-nao-existe/").content.decode()
     assert "Traceback" not in html and "Django" not in html
+
+
+# ---- implantação e monitoramento ----
+
+def test_saude_responde_ok_sem_login(client, db):
+    r = client.get(reverse("saude"))
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+
+def test_criar_usuario_com_senha_em_variavel_e_idempotente(db, monkeypatch):
+    from django.core.management import call_command
+    monkeypatch.setenv("SENHA_X", "Senha-Teste-12345")
+    call_command("criar_usuario", "nova", "--perfil", "presidente", "--senha-env", "SENHA_X", "--se-nao-existir")
+    call_command("criar_usuario", "nova", "--perfil", "presidente", "--senha-env", "SENHA_X", "--se-nao-existir")
+    u = User.objects.get(username="nova")
+    assert User.objects.filter(username="nova").count() == 1
+    assert u.check_password("Senha-Teste-12345") and u.is_superuser
