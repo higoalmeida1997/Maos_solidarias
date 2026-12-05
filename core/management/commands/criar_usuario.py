@@ -1,3 +1,4 @@
+import os
 from getpass import getpass
 
 from django.contrib.auth.models import Group, User
@@ -15,14 +16,26 @@ class Command(BaseCommand):
         parser.add_argument("username")
         parser.add_argument("--perfil", choices=["presidente", "voluntario"], default="voluntario")
         parser.add_argument("--nome", default="")
+        parser.add_argument("--senha-env", default="",
+                            help="Nome de uma variável de ambiente com a senha (uso na implantação).")
+        parser.add_argument("--se-nao-existir", action="store_true",
+                            help="Não falha se o usuário já existir.")
 
     def handle(self, *args, **opcoes):
         username = opcoes["username"]
         if User.objects.filter(username=username).exists():
+            if opcoes["se_nao_existir"]:
+                self.stdout.write(f"Usuário {username} já existe. Nada foi feito.")
+                return
             raise CommandError("Este usuário já existe.")
-        senha = getpass("Senha: ")
-        if senha != getpass("Repita a senha: "):
-            raise CommandError("As senhas não coincidem.")
+        if opcoes["senha_env"]:
+            senha = os.environ.get(opcoes["senha_env"], "")
+            if not senha:
+                raise CommandError(f"A variável {opcoes['senha_env']} está vazia ou não existe.")
+        else:
+            senha = getpass("Senha: ")
+            if senha != getpass("Repita a senha: "):
+                raise CommandError("As senhas não coincidem.")
         try:
             validate_password(senha)
         except ValidationError as erro:

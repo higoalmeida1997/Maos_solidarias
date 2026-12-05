@@ -3,10 +3,12 @@ import logging
 from datetime import date
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth import views as auth_views
 from django.core.cache import cache
 from django.core.paginator import Paginator
-from django.http import HttpResponse
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -57,6 +59,19 @@ class LoginView(auth_views.LoginView):
         falhas, bloqueio = _chaves_login(self.request.POST.get("username", ""))
         cache.delete_many([falhas, bloqueio])
         return super().form_valid(form)
+
+
+# ------------------------------------------------------------------ monitoramento
+
+@login_not_required
+def saude(request):
+    """Verificação de saúde para o monitor externo: responde 200 se app e banco estão no ar, 503 se não."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        return JsonResponse({"status": "erro"}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 # ------------------------------------------------------------------ início

@@ -1,0 +1,50 @@
+# Blueprint do Render: cria o banco PostgreSQL e o serviço web a partir deste repositório.
+databases:
+  - name: maos-solidarias-db
+    plan: free
+    databaseName: maos_solidarias
+    user: maos_solidarias
+
+services:
+  - type: web
+    name: maos-solidarias
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: >-
+      python manage.py migrate --noinput &&
+      python manage.py criar_usuario presidente --perfil presidente --nome "Presidente" --senha-env SENHA_PRESIDENTE --se-nao-existir &&
+      python manage.py criar_usuario voluntaria --perfil voluntario --nome "Voluntária" --senha-env SENHA_VOLUNTARIA --se-nao-existir &&
+      gunicorn config.wsgi
+    healthCheckPath: /saude/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: maos-solidarias-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: maos-solidarias-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: maos-solidarias-db
+          property: password
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: maos-solidarias-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: maos-solidarias-db
+          property: port
+      - key: SENHA_PRESIDENTE
+        sync: false
+      - key: SENHA_VOLUNTARIA
+        sync: false
